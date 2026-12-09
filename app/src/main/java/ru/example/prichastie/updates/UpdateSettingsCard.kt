@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -35,6 +36,7 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONException
+import ru.example.prichastie.ui.AppButton
 import ru.example.prichastie.ui.AppCard
 import ru.example.prichastie.ui.Note
 import ru.example.prichastie.ui.Sans
@@ -122,8 +124,10 @@ fun UpdateSettingsCard() {
             else -> Unit
         }
 
-        TextButton(
+        AppButton(
+            text = if (checking) "Проверка…" else "⟳ Проверить обновления",
             enabled = !checking && download !is DownloadState.Downloading,
+            modifier = Modifier.padding(vertical = 10.dp),
             onClick = {
                 checking = true
                 message = null
@@ -148,9 +152,7 @@ fun UpdateSettingsCard() {
                     }
                 }
             }
-        ) {
-            Text(if (checking) "Проверка…" else "Проверить обновления", color = p.ink)
-        }
+        )
         message?.let { Note(it) }
         Note("Проверка только по нажатию. APK скачивается внутри приложения, после загрузки откроется установщик Android.")
     }
