@@ -49,6 +49,9 @@ import kotlin.math.roundToInt
 import ru.example.prichastie.model.Catalog
 import kotlinx.coroutines.launch
 
+/** Счётчик «поколения» записи: после сброса шага колбэки старого плеера игнорируются. */
+private class AudioGate { var epoch = 0 }
+
 @Composable
 fun StepScreen(
     stepId: String,
@@ -167,6 +170,7 @@ private fun StepView(
 
     var confirm by remember { mutableStateOf<Confirm?>(null) }
 	val scope = rememberCoroutineScope()
+	val gate = remember(step.id) { AudioGate() }
 
     // Способ: у начатого шага он зафиксирован, иначе берём «по умолчанию»
     val locked = !done && pr.mode != null
@@ -246,7 +250,8 @@ private fun StepView(
                         "совмещать в одном шаге: чтобы перейти, шаг придётся начать сначала. " +
                         "Если нажать «Отмена», шаг продолжится как был.",
                     action = "Начать сначала: " + if (m == ReadingMode.AUDIO) "🎧 слушать" else "📖 читать",
-                    onYes = { vm.resetStep(step.id); vm.setDefaultMode(m) }
+                    // «Сменить способ?»
+                    onYes = { gate.epoch++; vm.resetStep(step.id); vm.setDefaultMode(m) }
                 )
             } else {
                 vm.setDefaultMode(m)
@@ -264,10 +269,12 @@ private fun StepView(
                     body = "Запись на другом языке имеет иную длительность, поэтому перенести место нельзя. " +
                         "Можно продолжить на прежнем языке («Отмена») или начать шаг сначала на $name.",
                     action = "Начать сначала на $name",
+                    // «Другой язык — другая запись»
                     onYes = {
-                        vm.resetStep(step.id)
-                        vm.setLanguage(l)
-                        vm.setDefaultMode(ReadingMode.AUDIO)
+                      gate.epoch++
+                      vm.resetStep(step.id)
+                      vm.setLanguage(l)
+                      vm.setDefaultMode(ReadingMode.AUDIO)
                     }
                 )
             } else {
@@ -356,29 +363,33 @@ private fun StepView(
         // Тело шага
         if (audio) {
             key(step.id, effLang) {
-                AudioMode(
-                    audioKey = Catalog.audioKeyFor(step, null),
-                    timingKey = Catalog.textKeyFor(step, null),
-                    shared = Catalog.isSharedAudio(step, null),
-                    title = step.title,
-                    language = effLang,
-					autoStart = autoStart,
-                    stepLabel = "Шаг ${idx + 1} из ${phaseList.size}",
-                    startFraction = if (pr.mode == ReadingMode.AUDIO) pr.audioFraction else 0f,
-                    onProgress = { f -> vm.recordAudio(step.id, f, effLang) },
-                    onFinished = {
-    vm.finish(step.id, ReadingMode.AUDIO, effLang)
-    if (next != null) {
-        // Звук запускаем только на следующем шаге с записью. Причастие и «Приидите, ядите» без записи.
-        if (next.step.kind != StepKind.COMMUNION && !next.step.isMarker) {
-            vm.requestAutoPlay(next.step.id)
-        }
-        onOpenStep(next.step.id)
-    }
-},
-                    followContent = { TextCard(step.subtitle, text, fontSizeSp) }
-                )
+    val myEpoch = remember { gate.epoch }
+    AudioMode(
+        audioKey = Catalog.audioKeyFor(step, null),
+        timingKey = Catalog.textKeyFor(step, null),
+        shared = Catalog.isSharedAudio(step, null),
+        title = step.title,
+        language = effLang,
+        autoStart = autoStart,
+        stepLabel = "Шаг ${idx + 1} из ${phaseList.size}",
+        startFraction = if (pr.mode == ReadingMode.AUDIO) pr.audioFraction else 0f,
+        onProgress = { f ->
+            if (myEpoch == gate.epoch) vm.recordAudio(step.id, f, effLang)
+        },
+        onFinished = {
+            if (myEpoch == gate.epoch) {
+                vm.finish(step.id, ReadingMode.AUDIO, effLang)
+                if (next != null) {
+                    if (next.step.kind != StepKind.COMMUNION && !next.step.isMarker) {
+                        vm.requestAutoPlay(next.step.id)
+                    }
+                    onOpenStep(next.step.id)
+                }
             }
+        },
+        followContent = { TextCard(step.subtitle, text, fontSizeSp) }
+    )
+}
         } else {
             if (marker) {
                 Column(
