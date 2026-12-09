@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
                     var confirm by remember { mutableStateOf<Confirm?>(null) }
 
                     val homeScroll = rememberScrollState()
-                    val sumScroll = rememberScrollState()
+                    val memoScroll = rememberScrollState()
                     val setScroll = rememberScrollState()
                     val listState = rememberLazyListState()
 
@@ -163,7 +163,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenStep = openStep,
                                 onOpenSummary = {
                                     openStepId = null
-                                    tabName = Tab.SUM.name
+                                    tabName = Tab.LIST.name
                                 },
                                 modifier = m
                             )
@@ -175,7 +175,7 @@ class MainActivity : ComponentActivity() {
                                 onSetFullMode = { vm.setFullMode(it) },
                                 onCommunion = { vm.setDone("communion", it) },
                                 onRestartPhase = restartPhase,
-                                onOpenSummary = { tabName = Tab.SUM.name },
+                                onOpenSummary = { tabName = Tab.LIST.name },
                                 modifier = m
                             )
                             Tab.LIST -> StepListScreen(
@@ -183,15 +183,11 @@ class MainActivity : ComponentActivity() {
                                 listState = listState,
                                 onOpenStep = openStep,
                                 onRestartPhase = restartPhase,
-                                onGoSettings = { tabName = Tab.SET.name },
                                 modifier = m
                             )
-                            Tab.SUM -> SummaryScreen(
-                                ui = ui,
-                                scroll = sumScroll,
-                                onOpenStep = openStep,
-                                onRestartAll = restartAll,
-                                onGoHome = { tabName = Tab.HOME.name },
+                            Tab.MEMO -> MemoScreen(
+                                fontSizeSp = settings.fontSizeSp,
+                                scroll = memoScroll,
                                 modifier = m
                             )
                             Tab.SET -> SettingsScreen(

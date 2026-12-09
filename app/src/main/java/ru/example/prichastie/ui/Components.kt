@@ -394,7 +394,7 @@ fun SegToggle(
 enum class Tab(val glyph: String, val label: String) {
     HOME("✝", "Главная"),
     LIST("☰", "Шаги"),
-    SUM("✦", "Итоги"),
+    MEMO("📜", "Памятка"),
     SET("⚙", "Настройки")
 }
 

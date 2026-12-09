@@ -43,41 +43,21 @@ fun StepListScreen(
     listState: LazyListState,
     onOpenStep: (String) -> Unit,
     onRestartPhase: (Phase) -> Unit,
-    onGoSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val p = palette
-    val before = ui.phaseSteps(Phase.BEFORE)
     val after = ui.phaseSteps(Phase.AFTER)
     val comm = ui.communionDone
     val numbers = ui.phaseNumbers()
-    val bPct = before.percent()
     val aPct = after.percent()
 
     Column(modifier.fillMaxSize()) {
-        AppBar("Все шаги", "До Причастия $bPct% · После $aPct%")
+        AppBar("Все шаги", "Последование ко Святому Причащению")
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(14.dp)
         ) {
-            item(key = "mode") {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Note(
-                        "Режим: " + (if (ui.fullMode) "полное прохождение (с тремя канонами)"
-                        else "без канонов №1–3") + (if (ui.started) " · 🔒" else " ·")
-                    )
-                    if (!ui.started) LinkText("изменить", onGoSettings)
-                }
-            }
-            item(key = "hdr_before") {
-                PhaseHeader("До Причастия · $bPct% · ${before.count { it.done }}/${before.size}") {
-                    if (bPct > 0) LinkText("↺ сначала") { onRestartPhase(Phase.BEFORE) }
-                }
-            }
 
             Catalog.groups.forEach { g ->
                 if (g.phase == Phase.COMMUNION) {

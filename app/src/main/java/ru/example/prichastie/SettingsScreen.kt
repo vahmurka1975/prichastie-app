@@ -119,7 +119,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Способ по умолчанию", color = p.ink, fontFamily = Sans, fontSize = 14.sp)
+                    Text("По умолчанию", color = p.ink, fontFamily = Sans, fontSize = 14.sp)
                     SegToggle(
                         listOf("Текст", "Аудио"),
                         if (ui.defaultMode == ReadingMode.TEXT) 0 else 1,

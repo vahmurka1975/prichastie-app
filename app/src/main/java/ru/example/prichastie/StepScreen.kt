@@ -340,9 +340,9 @@ private fun StepView(
                 if (!done) {
                     SegToggle(
                         listOf(
-                            (if (locked && mode != ReadingMode.TEXT) "🔒 " else "📖 ") + "Читать",
-                            (if (locked && mode != ReadingMode.AUDIO) "🔒 " else "🎧 ") + "Слушать"
-                        ),
+    if (locked && mode != ReadingMode.TEXT) "🔒" else "📖",
+    if (locked && mode != ReadingMode.AUDIO) "🔒" else "🎧"
+),
                         if (mode == ReadingMode.TEXT) 0 else 1,
                         onMode,
                         Modifier.weight(1f),
@@ -487,7 +487,7 @@ private fun StepView(
                             )
                         } else {
                             Note("Чин окончен. Слава Богу за всё!", Modifier.fillMaxWidth(), TextAlign.Center)
-                            AppButton("✦ Перейти к итогам", onOpenSummary)
+                            AppButton("☰ Ко всем шагам", onOpenSummary)
                         }
                         if (marker) {
                             AppButton("↺ Снять отметку", { vm.resetStep(step.id) }, outlined = true)
@@ -495,12 +495,12 @@ private fun StepView(
                             Note("Пройти шаг заново:", Modifier.fillMaxWidth(), TextAlign.Center)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AppButton(
-                                    "↺ 📖 Читать",
+                                    "↺ 📖",
                                     { vm.resetStep(step.id); vm.setDefaultMode(ReadingMode.TEXT) },
                                     Modifier.weight(1f), outlined = true
                                 )
                                 AppButton(
-                                    "↺ 🎧 Слушать",
+                                    "↺ 🎧",
                                     { vm.resetStep(step.id); vm.setDefaultMode(ReadingMode.AUDIO) },
                                     Modifier.weight(1f), outlined = true
                                 )
