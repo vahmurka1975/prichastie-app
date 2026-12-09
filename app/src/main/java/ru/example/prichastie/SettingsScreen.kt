@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
@@ -46,7 +47,7 @@ fun SettingsScreen(
     onSetFullMode: (Boolean) -> Unit,
     onFontSize: (Int) -> Unit,
     onTheme: (ThemeMode) -> Unit,
-	onLanguage: (Language) -> Unit,
+    onLanguage: (Language) -> Unit,
     onDefaultMode: (ReadingMode) -> Unit,
     onRestartAll: () -> Unit,
     modifier: Modifier = Modifier
@@ -61,6 +62,7 @@ fun SettingsScreen(
             Modifier.weight(1f).verticalScroll(scroll).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Капсула 1: «Полное прохождение» + «Начать всё сначала»
             AppCard {
                 Row(
                     Modifier.fillMaxWidth().clickable(enabled = !ui.started) { onSetFullMode(!ui.fullMode) },
@@ -78,10 +80,14 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Spacer(Modifier.padding(top = 10.dp))
-                HLine()
+                Spacer(Modifier.height(12.dp))
+                AppButton("↺ Начать всё сначала", onRestartAll, outlined = true)
+            }
+
+            // Капсула 2: оформление и чтение
+            AppCard {
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -121,6 +127,7 @@ fun SettingsScreen(
                         Modifier.width(200.dp)
                     )
                 }
+                HLine()
                 Row(
                     Modifier.fillMaxWidth().padding(top = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -150,7 +157,8 @@ fun SettingsScreen(
             }
 
             UpdateSettingsCard()
-            AppButton("↺ Начать всё сначала", onRestartAll, outlined = true)
+            FeedbackCard()
+            SupportCard()
         }
     }
 }
