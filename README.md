@@ -352,7 +352,7 @@ app/build/outputs/apk/debug/
 
 Обычное расположение результата:
 ```text
-app/build/outputs/apk/release/
+app/build/outputs/prichastie/
 ```
 
 Название файла зависит от настроек сборки и подписи.
@@ -387,7 +387,7 @@ app/build/outputs/apk/release/
 
 Проверить подпись готового APK можно через `apksigner` из Android SDK Build Tools:
 ```powershell
-&amp; "$env:LOCALAPPDATA\Android\Sdk\build-tools&lt;версия&gt;\apksigner.bat" verify --verbose --print-certs "app\build\outputs\apk\release\app-release.apk"
+&amp; "$env:LOCALAPPDATA\Android\Sdk\build-tools&lt;версия&gt;\apksigner.bat" verify --verbose --print-certs "app\build\outputs\prichastie\prichastie.apk"
 ```
 
 Замените `<версия>` на установленную версию Build Tools и при необходимости исправьте путь к APK.
