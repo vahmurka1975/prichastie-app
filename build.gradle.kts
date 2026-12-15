@@ -1,16 +1,32 @@
+import java.util.Properties
+import java.io.FileInputStream
+import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.BuiltArtifactsLoader
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
-val releaseStoreFile = System.getenv("RELEASE_STORE_FILE")
-val releaseStorePassword = System.getenv("RELEASE_STORE_PASSWORD")
-val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
-val releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+// ---------- Подпись: сначала переменные окружения, потом keystore.properties ----------
+
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) FileInputStream(f).use { load(it) }
+}
+
+fun signingValue(env: String, key: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(key)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("RELEASE_STORE_FILE", "storeFile")
+val releaseStorePassword = signingValue("RELEASE_STORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("RELEASE_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("RELEASE_KEY_PASSWORD", "keyPassword")
 val signingValues = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
 val hasReleaseSigning = signingValues.all { !it.isNullOrBlank() }
 check(signingValues.all { it.isNullOrBlank() } || hasReleaseSigning) {
-    "Set all four RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD variables."
+    "Заполните все четыре значения подписи: storeFile, storePassword, keyAlias, keyPassword."
 }
 
 android {
@@ -22,14 +38,26 @@ android {
         applicationId = "ru.example.prichastie"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 20
+        versionName = "1.1.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    // Две версии: для GitHub (со встроенным обновлением APK) и для RuStore (без него).
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+        }
+        create("rustore") {
+            dimension = "store"
+        }
+    }
+
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(releaseStoreFile!!)
+                storeFile = rootProject.file(releaseStoreFile!!)
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
@@ -38,7 +66,9 @@ android {
     }
     buildTypes {
         release {
-            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -50,6 +80,75 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures { compose = true }
+}
+
+// ---------- Переименование APK: prichastie-github-release.apk / prichastie-rustore-release.apk ----------
+
+abstract class CopyRenamedApkTask : DefaultTask() {
+    @get:InputFiles
+    abstract val apkFolder: DirectoryProperty
+
+    @get:Internal
+    abstract val builtArtifactsLoader: Property<BuiltArtifactsLoader>
+
+    @get:Input
+    abstract val apkName: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copyApk() {
+        val built = builtArtifactsLoader.get().load(apkFolder.get())
+            ?: error("Не удалось найти APK в ${apkFolder.get().asFile}")
+        val source = File(built.elements.single().outputFile)
+        val target = File(outputDir.get().asFile, apkName.get())
+        source.copyTo(target, overwrite = true)
+        logger.lifecycle("APK сохранён: ${target.absolutePath}")
+    }
+}
+
+// ---------- Защита: в RuStore-сборку не должно попасть REQUEST_INSTALL_PACKAGES ----------
+
+abstract class CheckNoInstallPermissionTask : DefaultTask() {
+    @get:InputFile
+    abstract val manifest: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val text = manifest.get().asFile.readText()
+        if ("android.permission.REQUEST_INSTALL_PACKAGES" in text) {
+            throw GradleException(
+                "В RuStore-сборке найдено разрешение REQUEST_INSTALL_PACKAGES. " +
+                    "Проверьте app/src/main/AndroidManifest.xml и зависимости."
+            )
+        }
+        logger.lifecycle("RuStore: REQUEST_INSTALL_PACKAGES отсутствует — OK")
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val copyTask = tasks.register<CopyRenamedApkTask>("copy${cap}Apk") {
+            apkFolder.set(variant.artifacts.get(SingleArtifact.APK))
+            builtArtifactsLoader.set(variant.artifacts.getBuiltArtifactsLoader())
+            apkName.set("prichastie-${variant.flavorName}-release.apk")
+            outputDir.set(layout.buildDirectory.dir("outputs/prichastie"))
+        }
+        tasks.matching { it.name == "assemble$cap" }.configureEach {
+            finalizedBy(copyTask)
+        }
+    }
+    onVariants(selector().withFlavor("store" to "rustore")) { variant ->
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val checkTask = tasks.register<CheckNoInstallPermissionTask>("check${cap}Permissions") {
+            manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
+        tasks.matching { it.name == "assemble$cap" || it.name == "bundle$cap" }.configureEach {
+            dependsOn(checkTask)
+        }
+    }
 }
 
 dependencies {
