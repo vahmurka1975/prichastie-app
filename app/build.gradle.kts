@@ -36,10 +36,22 @@ android {
         applicationId = "ru.example.prichastie"
         minSdk = 26
         targetSdk = 37
-        versionCode = 18
-        versionName = "1.1.0"
+        versionCode = 19
+        versionName = "1.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    // Две версии: для GitHub (со встроенным обновлением APK) и для RuStore (без него).
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+        }
+        create("rustore") {
+            dimension = "store"
+        }
+    }
+
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
@@ -70,7 +82,7 @@ android {
     buildFeatures { compose = true }
 }
 
-// ---------- Переименование APK: app-release.apk -> prichastie.apk ----------
+// ---------- Переименование APK: prichastie-github.apk / prichastie-rustore.apk ----------
 
 abstract class CopyRenamedApkTask : DefaultTask() {
     @get:InputFiles
@@ -96,17 +108,45 @@ abstract class CopyRenamedApkTask : DefaultTask() {
     }
 }
 
+// ---------- Защита: в RuStore-сборку не должно попасть REQUEST_INSTALL_PACKAGES ----------
+
+abstract class CheckNoInstallPermissionTask : DefaultTask() {
+    @get:InputFile
+    abstract val manifest: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val text = manifest.get().asFile.readText()
+        if ("android.permission.REQUEST_INSTALL_PACKAGES" in text) {
+            throw GradleException(
+                "В RuStore-сборке найдено разрешение REQUEST_INSTALL_PACKAGES. " +
+                    "Проверьте app/src/main/AndroidManifest.xml и зависимости."
+            )
+        }
+        logger.lifecycle("RuStore: REQUEST_INSTALL_PACKAGES отсутствует — OK")
+    }
+}
+
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         val cap = variant.name.replaceFirstChar { it.uppercase() }
         val copyTask = tasks.register<CopyRenamedApkTask>("copy${cap}Apk") {
             apkFolder.set(variant.artifacts.get(SingleArtifact.APK))
             builtArtifactsLoader.set(variant.artifacts.getBuiltArtifactsLoader())
-            apkName.set("prichastie.apk")
+            apkName.set("prichastie-${variant.flavorName}.apk")
             outputDir.set(layout.buildDirectory.dir("outputs/prichastie"))
         }
         tasks.matching { it.name == "assemble$cap" }.configureEach {
             finalizedBy(copyTask)
+        }
+    }
+    onVariants(selector().withFlavor("store" to "rustore")) { variant ->
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val checkTask = tasks.register<CheckNoInstallPermissionTask>("check${cap}Permissions") {
+            manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
+        tasks.matching { it.name == "assemble$cap" || it.name == "bundle$cap" }.configureEach {
+            dependsOn(checkTask)
         }
     }
 }
